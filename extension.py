@@ -7,19 +7,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
-plt.rcParams.update({
-    "figure.facecolor": "white",
-    "axes.facecolor": "white",
-    "axes.edgecolor": "#B8C2CC",
-    "axes.linewidth": 0.9,
-    "axes.titlesize": 15,
-    "axes.titleweight": "semibold",
-    "axes.labelsize": 12,
-    "legend.fontsize": 10,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
-    "savefig.dpi": 200
-})
+# 样式由 tasks.py 统一定义，保证与核心六图风格一致
 
 from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
@@ -79,7 +67,7 @@ epochs = [0, 15, 300]
 
 fig, axes = plt.subplots(
     2, 2,
-    figsize=(13.5, 9.5),
+    figsize=(12.5, 8.6),
     layout="constrained"
 )
 
@@ -114,6 +102,7 @@ ax = axes.flat[3]
 ax.plot(
     history["epoch"],
     history["train_accuracy"],
+    color="#2B6CB0",
     linewidth=2.2,
     label="Train"
 )
@@ -121,6 +110,7 @@ ax.plot(
 ax.plot(
     history["epoch"],
     history["val_accuracy"],
+    color="#C97A10",
     linewidth=2.2,
     label="Validation"
 )
@@ -131,8 +121,8 @@ for e in epochs:
     ax.scatter(
         e,
         history["val_accuracy"][e],
-        color="black",
-        s=42,
+        color="#1F2937",
+        s=46,
         zorder=4
     )
     ax.text(
@@ -140,13 +130,13 @@ for e in epochs:
         history["val_accuracy"][e] + 0.02,
         f"{e}",
         fontsize=9,
-        color="#333333"
+        color="#475569"
     )
 
 ax.set(
     xlabel="Epoch",
     ylabel="Accuracy",
-    ylim=(0, 1.05),
+    ylim=(0.2, 1.03),
     title="Accuracy across saved states"
 )
 
@@ -165,8 +155,9 @@ Path("outputs").mkdir(exist_ok=True)
 
 fig.savefig(
     "outputs/learning_replay.png",
-    dpi=220,
-    bbox_inches="tight"
+    dpi=180,
+    bbox_inches="tight",
+    pad_inches=0.12
 )
 
 plt.close(fig)

@@ -22,22 +22,32 @@ def main():
     grid=np.c_[xx.ravel(),yy.ravel()]
     todo=0
     jobs=[]
+    labels={"logistic":"Logistic Regression","forest":"Random Forest"}
     for name,model in [("logistic",LogisticRegression(max_iter=500)),("forest",RandomForestClassifier(n_estimators=100,random_state=42))]:
         model.fit(scaler.transform(X[train]),y[train])
         p=model.predict_proba(scaler.transform(grid))
         region=model.classes_[p.argmax(1)].reshape(xx.shape)
         print(name,"validation accuracy",model.score(scaler.transform(X[val]),y[val]))
-        jobs.extend([(name+"_regions",lambda ax,r=region:plot_regions(ax,xx,yy,r,X,y),"2d"),
-                     (name+"_probabilities",lambda axes,p=p:plot_probabilities(axes,xx,yy,p.reshape(*xx.shape,-1),iris.target_names),"panels")])
+        label=labels[name]
+        jobs.extend([
+            (name+"_regions",
+             lambda ax,r=region,l=label:plot_regions(ax,xx,yy,r,X,y,title=f"{l}: predicted regions and observed flowers"),
+             "2d",label),
+            (name+"_probabilities",
+             lambda axes,p=p:plot_probabilities(axes,xx,yy,p.reshape(*xx.shape,-1),iris.target_names),
+             "panels",label)
+        ])
     mask=y>0;X3=iris.data[mask][:,[1,2,3]];y3=y[mask]
     model3=LogisticRegression(max_iter=1000).fit(X3,y3)
-    jobs.extend([("boundary_3d",lambda ax:plot_boundary_3d(ax,model3,X3,y3),"3d"),
-                 ("probability_3d",lambda ax:plot_probability_3d(ax,model3,X3,y3),"3d")])
-    for name,draw,kind in jobs:
-        if kind=="panels":fig,ax=plt.subplots(1,3,figsize=(12,4),layout="constrained")
-        elif kind=="3d":fig=plt.figure(figsize=(8,6));ax=fig.add_subplot(projection="3d")
-        else:fig,ax=plt.subplots(figsize=(7,5),layout="constrained")
-        try:draw(ax);fig.savefig(args.out/(name+".png"),dpi=160);print("SAVED",name)
+    jobs.extend([("boundary_3d",lambda ax:plot_boundary_3d(ax,model3,X3,y3),"3d",""),
+                 ("probability_3d",lambda ax:plot_probability_3d(ax,model3,X3,y3),"3d","")])
+    for name,draw,kind,label in jobs:
+        if kind=="panels":fig,ax=plt.subplots(1,3,figsize=(15,4.8),layout="constrained")
+        elif kind=="3d":fig=plt.figure(figsize=(8.2,6.4));ax=fig.add_subplot(projection="3d")
+        else:fig,ax=plt.subplots(figsize=(7.6,5.6),layout="constrained")
+        if kind=="panels":
+            fig.suptitle(f"{label}: predicted probability by species",fontsize=14,fontweight="bold")
+        try:draw(ax);fig.savefig(args.out/(name+".png"),dpi=180,bbox_inches="tight",pad_inches=0.12);print("SAVED",name)
         except NotImplementedError as exc:todo+=1;print("TODO",exc)
         finally:plt.close(fig)
     print("Unfinished plotting calls:",todo)
