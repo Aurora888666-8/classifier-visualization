@@ -8,8 +8,8 @@ matplotlib.rcParams.update({
     "axes.facecolor": "white",
     "axes.edgecolor": "#B8C2CC",
     "axes.linewidth": 0.9,
-    "axes.titlesize": 14,
-    "axes.titleweight": "bold",
+    "axes.titlesize": 13,
+    "axes.titleweight": "normal",
     "axes.labelsize": 11,
     "legend.fontsize": 10,
     "xtick.labelsize": 10,
@@ -17,7 +17,8 @@ matplotlib.rcParams.update({
     "savefig.dpi": 180
 })
 
-from matplotlib.colors import ListedColormap, LinearSegmentedColormap
+from matplotlib.colors import ListedColormap, LinearSegmentedColormap, Normalize
+from matplotlib.cm import ScalarMappable
 from matplotlib.ticker import MaxNLocator
 
 # 显示名称：首字母大写，更适合作业图
@@ -39,9 +40,9 @@ PROB_CMAPS = [
     LinearSegmentedColormap.from_list("p_virginica", ["#F2FAF7", POINT_COLORS[2]])
 ]
 
-# P(Virginica) 的 3D 探针沿用 Virginica 的绿色系，不再使用冲突的红蓝配色
+# 发散色图：P=0 橙色（Versicolor），P=0.5 浅灰白，P=1 绿色（Virginica）
 PROBE_CMAP = LinearSegmentedColormap.from_list(
-    "p_probe", ["#EAF3F0", "#1E8A6B", "#0F5C47"]
+    "p_probe", ["#C97A10", "#F2F4F6", "#1E8A6B"]
 )
 
 
@@ -71,13 +72,14 @@ def style_3d(ax):
     ax.yaxis.pane.set_facecolor((0.97, 0.98, 0.99, 1.0))
     ax.zaxis.pane.set_facecolor((0.99, 0.99, 0.99, 1.0))
 
-    ax.grid(True, linewidth=0.6, alpha=0.45)
+    # 淡化坐标网格线，让数据和平面更突出
+    ax.grid(True, color="#C9D2DD", linewidth=0.5, alpha=0.35)
     ax.tick_params(labelsize=9, pad=2)
 
 
 # Task #1, slides 43–46 — 2D decision regions
 def plot_regions(ax, xx, yy, region, X, y, title=None):
-    # 1. 背景分类区域：颜色更浅
+    # 1. 背景分类区域：直接使用网格预测，不平滑，保留随机森林的分段边界
     ax.contourf(
         xx, yy, region,
         levels=[-0.5, 0.5, 1.5, 2.5],
@@ -144,7 +146,7 @@ def plot_probabilities(axes, xx, yy, probabilities, class_names, prefix=""):
             xx, yy,
             probabilities[..., k],
             levels=levels,
-            cmap=PROB_CMAPS[k % len(PROB_CMAPS)],
+            cmap=PROB_CMAPS[k],
             vmin=0,
             vmax=1
         )
@@ -209,9 +211,10 @@ def plot_boundary_3d(ax, model, X, y):
     w2, w3, w4 = model.coef_[0]
     b = model.intercept_[0]
 
+    # 加密采样平面，减轻裁剪边缘的锯齿
     xx, yy = np.meshgrid(
-        np.linspace(X[:, 0].min(), X[:, 0].max(), 45),
-        np.linspace(X[:, 1].min(), X[:, 1].max(), 45)
+        np.linspace(X[:, 0].min(), X[:, 0].max(), 100),
+        np.linspace(X[:, 1].min(), X[:, 1].max(), 100)
     )
 
     zz = -(w2 * xx + w3 * yy + b) / w4
@@ -233,12 +236,11 @@ def plot_boundary_3d(ax, model, X, y):
     ax.set(
         xlim=(X[:, 0].min(), X[:, 0].max()),
         ylim=(X[:, 1].min(), X[:, 1].max()),
-        zlim=(lo, hi),
-        title="Decision plane: P(Virginica) = 0.5"
+        zlim=(lo, hi)
     )
 
     label_3d(ax)
-    ax.set_title("Decision plane: P(Virginica) = 0.5", pad=12)
+    ax.set_title("Decision plane P(Virginica)=0.5", pad=10)
 
     leg = ax.legend(
         loc="upper right",
@@ -268,14 +270,16 @@ def plot_probability_3d(ax, model, X, y):
     k = np.flatnonzero(model.classes_ == 2)[0]
     q = model.predict_proba(probes)[:, k]
 
-    im = ax.scatter(
+    ax.scatter(
         *probes.T,
         c=q,
         cmap=PROBE_CMAP,
         vmin=0,
         vmax=1,
         s=18,
-        alpha=0.35,
+        alpha=0.45,
+        edgecolors="none",
+        linewidths=0,
         depthshade=False
     )
 
@@ -291,8 +295,11 @@ def plot_probability_3d(ax, model, X, y):
         depthshade=False
     )
 
+    # 独立色条：不继承探针的透明度，概率刻度保持清晰
+    sm = ScalarMappable(cmap=PROBE_CMAP, norm=Normalize(0, 1))
+    sm.set_array([])
     cbar = ax.figure.colorbar(
-        im,
+        sm,
         ax=ax,
         shrink=0.64,
         pad=0.10,

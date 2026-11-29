@@ -63,7 +63,17 @@ history = np.genfromtxt(
 
 # ==================== 5. 选择训练阶段 ====================
 
-epochs = [0, 15, 300]
+val_curve = history["val_accuracy"]
+best_idx = int(np.argmax(val_curve))  # 首次达到最高验证准确率
+
+initial_epoch = int(history["epoch"][0])
+best_epoch = int(history["epoch"][best_idx])
+final_epoch = int(history["epoch"][-1])
+
+epochs = [initial_epoch, best_epoch, final_epoch]
+stage_names = ["Initial", "Best", "Final"]
+stage_acc = [val_curve[0], val_curve[best_idx], val_curve[-1]]
+best_acc, final_acc = stage_acc[1], stage_acc[2]
 
 fig, axes = plt.subplots(
     2, 2,
@@ -86,9 +96,7 @@ for i, (ax, e) in enumerate(zip(axes.flat[:3], epochs)):
         y
     )
 
-    accuracy = history["val_accuracy"][e]
-
-    ax.set_title(f"State {e} | Val: {accuracy:.1%}")
+    ax.set_title(f"{stage_names[i]} (epoch {e})")
 
     # 只保留第一张的图例，后两张删除重复图例
     if i > 0 and ax.legend_ is not None:
@@ -116,28 +124,33 @@ ax.plot(
 )
 
 # 标记选中的训练阶段
-for e in epochs:
+for e, acc in zip(epochs, stage_acc):
     ax.axvline(e, color="#9AA4AF", linestyle="--", linewidth=1, alpha=0.5)
-    ax.scatter(
-        e,
-        history["val_accuracy"][e],
-        color="#1F2937",
-        s=46,
-        zorder=4
-    )
-    ax.text(
-        e + 3,
-        history["val_accuracy"][e] + 0.02,
-        f"{e}",
-        fontsize=9,
-        color="#475569"
-    )
+    ax.scatter(e, acc, color="#1F2937", s=46, zorder=4)
+
+# 标注最高与最终验证准确率：最终轮数更高但验证表现更差
+ax.annotate(
+    f"Best {best_acc:.1%} (epoch {best_epoch})",
+    xy=(best_epoch, best_acc),
+    xytext=(best_epoch - 55, best_acc + 0.05),
+    arrowprops=dict(arrowstyle="->", color="#475569", linewidth=0.9),
+    fontsize=9,
+    color="#334155"
+)
+ax.annotate(
+    f"Final {final_acc:.1%} (epoch {final_epoch})",
+    xy=(final_epoch, final_acc),
+    xytext=(final_epoch - 105, final_acc - 0.13),
+    arrowprops=dict(arrowstyle="->", color="#475569", linewidth=0.9),
+    fontsize=9,
+    color="#334155"
+)
 
 ax.set(
     xlabel="Epoch",
     ylabel="Accuracy",
     ylim=(0.2, 1.03),
-    title="Accuracy across saved states"
+    title="Accuracy across epochs"
 )
 
 ax.grid(True, linestyle="--", linewidth=0.6, alpha=0.25)
