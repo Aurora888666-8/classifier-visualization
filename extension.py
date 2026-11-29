@@ -7,6 +7,20 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 
+plt.rcParams.update({
+    "figure.facecolor": "white",
+    "axes.facecolor": "white",
+    "axes.edgecolor": "#B8C2CC",
+    "axes.linewidth": 0.9,
+    "axes.titlesize": 15,
+    "axes.titleweight": "semibold",
+    "axes.labelsize": 12,
+    "legend.fontsize": 10,
+    "xtick.labelsize": 10,
+    "ytick.labelsize": 10,
+    "savefig.dpi": 200
+})
+
 from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
@@ -65,15 +79,14 @@ epochs = [0, 15, 300]
 
 fig, axes = plt.subplots(
     2, 2,
-    figsize=(12, 9),
+    figsize=(13.5, 9.5),
     layout="constrained"
 )
 
 
 # ==================== 6. 绘制决策区域 ====================
 
-for ax, e in zip(axes.flat[:3], epochs):
-
+for i, (ax, e) in enumerate(zip(axes.flat[:3], epochs)):
     state = (weights[e], biases[e])
 
     draw_frame(
@@ -87,9 +100,11 @@ for ax, e in zip(axes.flat[:3], epochs):
 
     accuracy = history["val_accuracy"][e]
 
-    ax.set_title(
-        f"State {e} | Val: {accuracy:.1%}"
-    )
+    ax.set_title(f"State {e} | Val: {accuracy:.1%}")
+
+    # 只保留第一张的图例，后两张删除重复图例
+    if i > 0 and ax.legend_ is not None:
+        ax.legend_.remove()
 
 
 # ==================== 7. 绘制准确率变化 ====================
@@ -99,22 +114,33 @@ ax = axes.flat[3]
 ax.plot(
     history["epoch"],
     history["train_accuracy"],
+    linewidth=2.2,
     label="Train"
 )
 
 ax.plot(
     history["epoch"],
     history["val_accuracy"],
+    linewidth=2.2,
     label="Validation"
 )
 
-# 标记选中的三个训练阶段
+# 标记选中的训练阶段
 for e in epochs:
+    ax.axvline(e, color="#9AA4AF", linestyle="--", linewidth=1, alpha=0.5)
     ax.scatter(
         e,
         history["val_accuracy"][e],
         color="black",
-        zorder=3
+        s=42,
+        zorder=4
+    )
+    ax.text(
+        e + 3,
+        history["val_accuracy"][e] + 0.02,
+        f"{e}",
+        fontsize=9,
+        color="#333333"
     )
 
 ax.set(
@@ -124,11 +150,13 @@ ax.set(
     title="Accuracy across saved states"
 )
 
-ax.legend()
+ax.grid(True, linestyle="--", linewidth=0.6, alpha=0.25)
 
-fig.suptitle(
-    "Learning replay: decision regions and accuracy"
-)
+# 去掉上、右边框，看起来更简洁
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+
+ax.legend(frameon=False)
 
 
 # ==================== 8. 保存实验结果 ====================
@@ -137,7 +165,8 @@ Path("outputs").mkdir(exist_ok=True)
 
 fig.savefig(
     "outputs/learning_replay.png",
-    dpi=160
+    dpi=220,
+    bbox_inches="tight"
 )
 
 plt.close(fig)
