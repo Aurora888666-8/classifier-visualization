@@ -1,87 +1,74 @@
-# Project 2 · Classifier visualization
+# 分类器可视化
 
-Use Matplotlib to show what fitted classifiers predict on the Iris dataset. The supplied `main.py` prepares the data, fits the models and calls the plotting functions. Complete the four required functions in `tasks.py`, then add an explained extension of your choice.
+本项目基于 Iris 数据集，使用 NumPy、Matplotlib 与 scikit-learn 对分类器的预测行为进行可视化分析：在二维特征空间比较决策区域与类别概率，在三维空间解释二分类模型的决策平面与概率分布，并回放不同训练阶段的参数变化。
 
-The four task links below open the original pages from the lecture. Iris is included with scikit-learn.
+![项目整体流程图](workflow.png)
 
-| Section | Lecture pages |
+## 项目结构
+
+| 文件 / 目录 | 说明 |
 | --- | --- |
-| Task #1 · Compare classifiers | 43–49 |
-| Task #2 · Draw a 3D boundary | 50–52 |
-| Task #3 · Draw 3D probabilities | 53; page 54 shows an optional overlay |
-| Task #4 · Explain an extension | 55–57; page 54 gives another extension example |
-| Checks and submission | 58 |
+| `main.py` | 数据划分与标准化、模型训练，并调用 `tasks.py` 生成六张核心图 |
+| `tasks.py` | 四个绘图函数及公共绘图样式 |
+| `extension.py` | 读取保存的模型状态与训练历史，生成学习过程回放图 |
+| `data/` | `learning_states.npz`、`learning_history.csv` |
+| `outputs/` | 生成的七张 PNG 图片 |
+| `task-sources/` | 原始任务说明 PDF |
+| `requirements.txt` | 依赖列表 |
 
-## Run the starter
+## 环境与运行
 
-Open a terminal in `project2-visualization-student`, then run:
+在项目根目录下执行：
 
 ```bash
 python -m pip install -r requirements.txt
 python main.py
 ```
 
-The starter loads Iris through scikit-learn and runs the supplied model pipeline. It reports six unfinished plotting calls and produces no completed assignment figures yet. Task #1 calls each of its two plotting functions for two classifiers, so four required functions produce six calls.
-
-After implementing the required functions, run:
+初始状态下 `tasks.py` 中的四个绘图函数尚未实现，程序会报告六处未完成的绘图调用（任务一的两个函数分别被两个分类器调用），且不生成完整图片。实现后运行：
 
 ```bash
 python main.py --completed
+python extension.py
 ```
 
-This flag fails if a required plotting call still raises `NotImplementedError`. Inspect the generated figures yourself. Check the axes, colors and explanations against the figures after running it.
+第一条命令生成六张核心图；若有绘图调用仍抛出 `NotImplementedError`，程序会报错退出。第二条命令生成学习过程回放图。运行后请检查坐标轴、颜色与说明文字是否与图一致。
 
-## Task #1
+## 数据与实验设置
 
-Compare **at least two classifiers** for three species using two features. The starter supplies logistic regression and random forest. Keep the same training/validation split, feature coordinates and plotting limits when comparing them.
+- Iris 数据集包含 150 个样本、3 个类别、4 个数值特征，由 scikit-learn 直接加载。
+- 二维比较使用花瓣长 `x₃` 和花瓣宽 `x₄`（单位：厘米）。`X[:, 0]` 为花瓣长，`X[:, 1]` 为花瓣宽；分层划分为 105 条训练样本与 45 条验证样本。标准化仅在训练集上拟合，再应用于验证集与探针坐标。
+- 三维分析选取 Versicolor 与 Virginica 共 100 个非 Setosa 样本，特征为花萼宽 `x₂`、花瓣长 `x₃`、花瓣宽 `x₄`（厘米），模型以原始单位拟合。
+- 学习回放使用 `data/learning_states.npz` 与 `data/learning_history.csv`。历史记录共 301 行，对应 epoch 0–300；epoch `e` 的 `weights[e]` 形状为 `(2, 3)`，`biases[e]` 形状为 `(3,)`，输入为按 `[花瓣长, 花瓣宽]` 排列的标准化特征。
 
-The inputs are petal length `x₃` and petal width `x₄`, in centimeters. `X[:, 0]` contains petal length and `X[:, 1]` contains petal width. The supplied stratified split uses 105 training rows and 45 validation rows. The scaler is fitted to the training rows and reused for validation and probe coordinates.
+## 可视化任务
 
-Complete these functions in `tasks.py`.
+### 二维决策区域与类别概率
 
-- `plot_regions(ax, xx, yy, region, X, y)` draws the predicted class regions and the observed flowers.
-- `plot_probabilities(axes, xx, yy, probabilities, class_names)` draws one probability panel per species, with a common 0–1 scale and meaningful colorbars.
+`plot_regions(ax, xx, yy, region, X, y)` 使用 `contourf()` 绘制预测类别区域，并用 `scatter()` 叠加真实样本点。
 
-With the supplied pair of classifiers, the outputs are `outputs/logistic_regions.png`, `outputs/logistic_probabilities.png`, `outputs/forest_regions.png` and `outputs/forest_probabilities.png`. Compare both the visible prediction patterns and the validation results. Match probability columns to species using the model's class order.
+`plot_probabilities(axes, xx, yy, probabilities, class_names)` 为每个类别绘制一个概率子图，统一使用 0–1 范围并给出颜色条。概率列按模型的类别顺序对应类别名称。
 
-[Lecture · slides 43–49](task-sources/Task-1.pdf) · [Open tasks.py](tasks.py)
+输出：`outputs/logistic_regions.png`、`outputs/logistic_probabilities.png`、`outputs/forest_regions.png`、`outputs/forest_probabilities.png`。逻辑回归与随机森林的验证准确率分别为 91.11%（41/45）和 95.56%（43/45）。
 
-## Task #2
+### 三维决策边界
 
-Draw a 3D view of the binary classifier's decision boundary. Complete `plot_boundary_3d(ax, model, X, y)` with the observed flowers and the plane where `P(virginica) = 0.5`.
+`plot_boundary_3d(ax, model, X, y)` 在三维特征空间中绘制真实样本点，以及 `P(virginica) = 0.5` 对应的决策平面。特征轴依次为花萼宽、花瓣长和花瓣宽。
 
-The feature order is sepal width `x₂`, petal length `x₃`, then petal width `x₄`, all in centimeters. The supplied binary model uses versicolor and virginica and is fitted to all 100 non-setosa flowers in raw units. Explain its geometry with these same three feature axes. Describe these outputs as views of the fitted model’s geometry.
+输出：`outputs/boundary_3d.png`。
 
-The output is `outputs/boundary_3d.png`.
+### 三维概率分布
 
-[Lecture · slides 50–52](task-sources/Task-2.pdf) · [Open tasks.py](tasks.py)
+`plot_probability_3d(ax, model, X, y)` 构造带颜色的三维探针网格，按 Virginica 概率着色，并保留真实样本点作为参照。二分类模型的 `classes_` 为 `[1, 2]`，依次对应 Versicolor 和 Virginica，读取概率列时遵循这一顺序。
 
-## Task #3
+输出：`outputs/probability_3d.png`。
 
-Show how the same binary classifier's probability changes throughout the three-feature space. Complete `plot_probability_3d(ax, model, X, y)`.
+### 学习过程回放
 
-A colored 3D probe grid is one valid approach. Color each probe by a named species probability, label all three feature axes and use a fixed 0–1 probability scale. Probability slices may accompany the required 3D view. The binary model's `classes_` is `[1, 2]`, corresponding to versicolor and virginica, so read its probability columns in that order.
+`draw_frame(ax, state, grid, shape, X, y)` 根据保存的模型参数绘制对应 epoch 的决策区域。程序从历史记录中自动选取初始状态（epoch 0）、首次达到最高验证准确率的状态（epoch 125）和最终状态（epoch 300），并结合准确率曲线说明后续训练未必改善验证表现。三个状态的验证准确率分别为 26.67%、95.56% 和 91.11%。
 
-The output is `outputs/probability_3d.png`. Page 54 demonstrates an optional overlay combining the decision plane and probability probes.
+输出：`outputs/learning_replay.png`。
 
-[Lecture · slide 53](task-sources/Task-3.pdf) · [Open tasks.py](tasks.py) · [Read the supplied model and data pipeline](main.py)
+## 原始任务说明
 
-## Task #4
-
-Add an explained extension that helps the reader answer a question about the classifier. Examples include combining the 3D boundary and probability view, or replaying saved classifier states as an animation.
-
-`draw_frame(ax, state, grid, shape, X, y)` is an optional hook for a saved-state extension. Choose the functions and output filenames appropriate to your own extension. Include its output and explain what you implemented and what it makes visible.
-
-Include your extension output alongside the six core figures and identify your contribution in the report.
-
-For a saved-state replay, use the [saved weights and biases](data/learning_states.npz) and [accuracy history](data/learning_history.csv). Each of the 301 rows in the history records one epoch. At epoch `e`, `weights[e]` has shape `(2, 3)` and `biases[e]` has shape `(3,)`. The states take standardized petal measurements in the order `[petal length, petal width]`. Use the scaler fitted on the supplied training split.
-
-[Lecture · slides 54–57](task-sources/Task-4.pdf) · [Open tasks.py](tasks.py)
-
-## Report and submission
-
-Submit your implementation, the figures for Tasks #1–3, the output for Task #4 and a report connecting your explanations to those figures.
-
-A strong report explains the axes, units and colors, states the evaluation setup, compares the classifiers, discusses an overlap or error, explains the 3D views and identifies the student's contribution. A synthetic probe is a chosen model input. The 3D model uses all 100 binary samples for fitting, while the 2D comparison evaluates the held-out 45 flowers.
-
-Assessment remains **code 30 + report 70**, with the agreed interview factor.
+各任务的原始要求及可选扩展示例见 `task-sources/Task-1.pdf` 至 `Task-4.pdf`。
